@@ -7,28 +7,7 @@ from torch.optim.lr_scheduler import ReduceLROnPlateau
 from torchvision.ops import nms
 from pycocotools.coco import COCO
 from pycocotools.cocoeval import COCOeval
-from model.miaafModel import get_miaaf_model
-from data_prepocessing.data_loading import val_dataloader, train_dataloader
 
-
-model = get_miaaf_model(num_classes=26)
-
-device = torch.device('cuda') if torch.cuda.is_available() else torch.device('cpu')
-model.to(device)
-
-# Define the loss function
-criterion = torch.nn.CrossEntropyLoss()
-
-# Define the optimizer
-params = [p for p in model.parameters() if p.requires_grad]
-optimizer = optim.SGD(params, lr=0.001, momentum=0.9, weight_decay=0.0005)
-
-# Define the learning rate scheduler
-scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.1, patience=2, verbose=True)
-
-# Load the validation annotations
-val_annotations_file = 'path/to/val/annotations.json'
-coco_val = COCO(val_annotations_file)
 
 def evaluate(model, data_loader, device, iou_threshold=0.5):
     model.eval()
@@ -81,40 +60,41 @@ def coco_eval(predictions, targets, coco_gt, iou_threshold=0.5):
 
     return metrics
 
-best_mAP = 0.0
+def train(model, train_dataloader, val_dataloader, optimizer, scheduler, device, coco_val, num_epochs=20):
+    best_mAP = 0.0
 
-for epoch in range(20):
-    model.train()
+    for epoch in range(num_epochs):
+        model.train()
 
-    running_loss = 0.0
+        running_loss = 0.0
 
-    for images, targets_boxes, targets_labels in tqdm(train_dataloader, desc=f'Epoch {epoch + 1}/20'):
-        images = list(image.to(device) for image in images)
-        targets_boxes = [target.to(device) for target in targets_boxes]
-        targets_labels = [target.to(device) for target in targets_labels]
+        for images, targets_boxes, targets_labels in tqdm(train_dataloader, desc=f'Epoch {epoch + 1}/{num_epochs}'):
+            images = list(image.to(device) for image in images)
+            targets_boxes = [target.to(device) for target in targets_boxes]
+            targets_labels = [target.to(device) for target in targets_labels]
 
-        optimizer.zero_grad()
+            optimizer.zero_grad()
 
-        outputs = model(images, targets_boxes)
+            outputs = model(images, targets_boxes)
 
-        loss_dict = model.loss(outputs, targets_boxes, targets_labels)
-        loss = sum(loss for loss in loss_dict.values())
-        loss.backward()
-        optimizer.step()
+            loss_dict = model.loss(outputs, targets_boxes, targets_labels)
+            loss = sum(loss for loss in loss_dict.values())
+            loss.backward()
+            optimizer.step()
 
-        running_loss += loss.item()
+            running_loss += loss.item()
 
-    train_loss = running_loss / len(train_dataloader)
-    scheduler.step(train_loss)
+        train_loss = running_loss / len(train_dataloader)
+        scheduler.step(train_loss)
 
-    # Evaluate the model on the validation set
-    predictions, targets = evaluate(model, val_dataloader, device)
-    metrics = coco_eval(predictions, targets, coco_val, iou_threshold=0.5)
-    val_mAP = metrics['mAP']
+        # Evaluate the model on the validation set
+        with torch.no_grad():
+            predictions, targets = evaluate(model, val_dataloader, device)
+            metrics = coco_eval(predictions, targets, coco_val, iou_threshold=0.5)
+            val_mAP = metrics['mAP']
 
-    print(f'Epoch {epoch + 1}/20 - Train Loss: {train_loss:.4f} - Val mAP: {val_mAP:.4f}')
+        print(f'Epoch {epoch + 1}/{num_epochs} - Train Loss: {train_loss:.4f} - Val mAP: {val_mAP:.4f}')
 
-    if val_mAP > best_mAP:
-        best_mAP = val_mAP
-        torch.save(model.state_dict(), 'best_model.pth')
-
+        if val_mAP > best_mAP:
+            best_mAP = val_mAP
+            torch.save(model.state_dict(), 'best_model.pth')

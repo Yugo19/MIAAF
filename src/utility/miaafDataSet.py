@@ -7,8 +7,8 @@ from PIL import Image
 import matplotlib.pyplot as plt
 from torchvision.transforms import functional as F
 
-class MIAAFDataset(torch.utils.Dataset):
-    def __init__(self, img_dir, annotations_file, transforms=None):
+class MIAAFDataset(torch.utils.data.Dataset):
+    def __init__(self, img_dir, annotations_file, transforms=None, indices=None):
         self.img_dir = img_dir
         self.transforms = transforms
 
@@ -17,6 +17,7 @@ class MIAAFDataset(torch.utils.Dataset):
 
         self.images = self.coco_data['images']
         self.annotations = self.coco_data['annotations']
+        self.indices=indices
 
     def __len__(self):
             return len(self.images)
@@ -24,7 +25,7 @@ class MIAAFDataset(torch.utils.Dataset):
     def __getitem__(self, idx):
         idx = self.indices[idx]
         img_info = self.images[idx]
-        img_path = os.path.join(self.img_dir, img_info['file_name'])
+        img_path = os.path.join(self.img_dir, img_info['file_name'].split('/')[2])
         img = Image.open(img_path).convert('RGB')
 
         annotations = [ann for ann in self.annotations if ann['image_id'] == img_info['id']]

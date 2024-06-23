@@ -1,1 +1,1 @@
-from .miaafModel import get_miaaf_model 
+from .miaafModel import *

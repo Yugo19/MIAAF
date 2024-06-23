@@ -1,5 +1,6 @@
 import torchvision.transforms as transforms
 from torchvision.transforms import functional as F
+from PIL import Image
 
 def get_miaaf_transforms(train=True):
     if train:

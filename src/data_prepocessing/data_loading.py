@@ -1,7 +1,7 @@
 import torch
 from torch.utils.data import DataLoader, Subset
-from .transform import get_coco_transforms
-from src.utils.miaafDataSet import MIAAFDataset
+from .transform import get_miaaf_transforms
+from utility import MIAAFDataset
 
 
 def collate_fn(batch):
@@ -23,26 +23,26 @@ def collate_fn(batch):
 
 
 # Initialize the MIAAF dataset
-dataset = MIAAFDataset(img_dir='path/to/images', annotations_file='path/to/annotations.json', transforms=None)
+dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=None)
 
 # Split the dataset into training, validation, and testing sets
 indices = torch.randperm(len(dataset)).tolist()
-train_indices = indices[:int(len(dataset) * 0.7)]
-val_indices = indices[int(len(dataset) * 0.7):int(len(dataset) * 0.9)]
+train_indices = indices[:int(len(dataset) * 0.4)]
+val_indices = indices[int(len(dataset) * 0.5):int(len(dataset) * 0.9)]
 test_indices = indices[int(len(dataset) * 0.9):]
 
 # Set the training data transformations
-train_transforms = get_coco_transforms(train=True)
+train_transforms = get_miaaf_transforms(train=True)
 
 # Set the inference data transformations
-inference_transforms = get_coco_transforms(train=False)
+inference_transforms = get_miaaf_transforms(train=False)
 
 # Apply the training data transformations to the training set
-train_dataset = MIAAFDataset(img_dir='dataset\\images', annotations_file='dataset\\result.json', transforms=train_transforms, indices=train_indices)
+train_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=train_transforms, indices=train_indices)
 
 # Apply the inference data transformations to the validation and testing sets
-val_dataset = MIAAFDataset(img_dir='dataset\\images', annotations_file='dataset\\result.json', transforms=inference_transforms, indices=val_indices)
-test_dataset = MIAAFDataset(img_dir='dataset\\images', annotations_file='dataset\\result.json', transforms=inference_transforms, indices=test_indices)
+val_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=inference_transforms, indices=val_indices)
+test_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=inference_transforms, indices=test_indices)
 
 # Create a DataLoader for training with a batch size of 2 and shuffling enabled
 train_dataloader = DataLoader(train_dataset, batch_size=2, shuffle=True, num_workers=4, collate_fn=collate_fn)
