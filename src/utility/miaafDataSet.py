@@ -1,14 +1,11 @@
-import torch
-import pandas as pd
 import os
 import json
-import numpy as np
+import torch
 from PIL import Image
-import matplotlib.pyplot as plt
-from torchvision.transforms import functional as F
+from torch.utils.data import Dataset
 
-class MIAAFDataset(torch.utils.data.Dataset):
-    def __init__(self, img_dir, annotations_file, transforms=None, indices=None):
+class MIAAFDataset(Dataset):
+    def __init__(self, img_dir, annotations_file, transforms=None):
         self.img_dir = img_dir
         self.transforms = transforms
 
@@ -17,13 +14,11 @@ class MIAAFDataset(torch.utils.data.Dataset):
 
         self.images = self.coco_data['images']
         self.annotations = self.coco_data['annotations']
-        self.indices=indices
 
     def __len__(self):
-            return len(self.images)
+        return len(self.images)
 
     def __getitem__(self, idx):
-        idx = self.indices[idx]
         img_info = self.images[idx]
         img_path = os.path.join(self.img_dir, img_info['file_name'].split('/')[2])
         img = Image.open(img_path).convert('RGB')
@@ -37,10 +32,16 @@ class MIAAFDataset(torch.utils.data.Dataset):
             boxes.append([x, y, x + w, y + h])
             labels.append(ann['category_id'])
 
-        boxes = torch.as_tensor(boxes, dtype=torch.float32)
-        labels = torch.as_tensor(labels, dtype=torch.int64)
+        if len(boxes) == 0:
+            boxes = torch.zeros((0, 4), dtype=torch.float32)
+            labels = torch.zeros((0,), dtype=torch.int64)
+        else:
+            boxes = torch.tensor(boxes, dtype=torch.float32)
+            labels = torch.tensor(labels, dtype=torch.int64)
 
-        if self.transforms is not None:
+        # Check if there are valid boxes before applying transformations
+        if boxes.shape[0] > 0 and self.transforms is not None:
             img, boxes = self.transforms(img, boxes)
 
-        return img, boxes, labels
+        target = {'boxes': boxes, 'labels': labels}
+        return img, target

@@ -1,12 +1,13 @@
 import torch
 import torch.nn as nn
+from torchvision import models as M
 from torchvision.models.detection import FasterRCNN
 from torchvision.models.detection.rpn import AnchorGenerator
 from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
 from torchvision.models.resnet import resnet50
 from torchvision.ops import MultiScaleRoIAlign
 
-def get_miaaf_model(num_classes, pretrained_backbone=True):
+def get_miaaf_model(num_classes, ):
     """
     Returns a modified Faster R-CNN model with the specified number of classes and backbone architecture.
 
@@ -20,7 +21,7 @@ def get_miaaf_model(num_classes, pretrained_backbone=True):
         model (nn.Module): Modified Faster R-CNN model.
     """
     # Load a pre-trained resnet50 model and modify it to use it as a backbone
-    backbone = resnet50(pretrained=pretrained_backbone)
+    backbone = M.resnet50(weights=M.ResNet50_Weights.DEFAULT)
     # Remove the fully connected layer
     backbone = nn.Sequential(*list(backbone.children())[:-2])
     # Add the required out_channels attribute

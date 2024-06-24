@@ -1,35 +1,31 @@
 import torch
 from torch.utils.data import DataLoader, Subset
-from .transform import get_miaaf_transforms
 from utility import MIAAFDataset
-
+from .transform import get_miaaf_transforms
 
 def collate_fn(batch):
-    imgs, boxes, labels = zip(*batch)
+    imgs, targets = zip(*batch)
 
-    # Pad the bounding boxes and labels to create a tensor with a fixed shape
-    max_boxes = max(len(box) for box in boxes)
-    padded_boxes = torch.zeros((len(boxes), max_boxes, 4), dtype=torch.float32)
-    padded_labels = torch.zeros((len(boxes), max_boxes), dtype=torch.int64)
+    # Filter out None targets
+    imgs = [img for img, tgt in zip(imgs, targets) if tgt is not None]
+    targets = [tgt for tgt in targets if tgt is not None]
 
-    for i, (box, label) in enumerate(zip(boxes, labels)):
-        padded_boxes[i, :len(box)] = box
-        padded_labels[i, :len(label)] = label
+    # Resize images to a consistent size
+    max_height = max(img.shape[1] for img in imgs)
+    max_width = max(img.shape[2] for img in imgs)
 
-    # Stack the images into a single tensor
-    imgs = torch.stack(imgs, dim=0)
+    imgs_resized = []
+    for img in imgs:
+        # Add an extra dimension to represent the batch size
+        img = img.unsqueeze(0)
+        img_resized = torch.nn.functional.interpolate(img, size=(max_height, max_width), mode='bilinear', align_corners=False)
+        imgs_resized.append(img_resized.squeeze(0))
 
-    return imgs, padded_boxes, padded_labels
+    # Stack images and targets
+    imgs_stacked = torch.stack(imgs_resized, dim=0)
+    print("Images stacked shape:", imgs_stacked.shape)
+    return imgs_stacked, targets
 
-
-# Initialize the MIAAF dataset
-dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=None)
-
-# Split the dataset into training, validation, and testing sets
-indices = torch.randperm(len(dataset)).tolist()
-train_indices = indices[:int(len(dataset) * 0.4)]
-val_indices = indices[int(len(dataset) * 0.5):int(len(dataset) * 0.9)]
-test_indices = indices[int(len(dataset) * 0.9):]
 
 # Set the training data transformations
 train_transforms = get_miaaf_transforms(train=True)
@@ -38,17 +34,23 @@ train_transforms = get_miaaf_transforms(train=True)
 inference_transforms = get_miaaf_transforms(train=False)
 
 # Apply the training data transformations to the training set
-train_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=train_transforms, indices=train_indices)
+train_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=train_transforms)
 
 # Apply the inference data transformations to the validation and testing sets
-val_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=inference_transforms, indices=val_indices)
-test_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=inference_transforms, indices=test_indices)
+val_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=inference_transforms)
+test_dataset = MIAAFDataset(img_dir='dataset/images', annotations_file='dataset/result.json', transforms=inference_transforms)
+
+# Split the dataset into training, validation, and testing sets
+indices = torch.randperm(len(train_dataset)).tolist()
+train_indices = Subset(train_dataset, indices[:25])
+val_indices = Subset(val_dataset, indices[25:32])
+test_indices = Subset(test_dataset, indices[32:35])
 
 # Create a DataLoader for training with a batch size of 2 and shuffling enabled
-train_dataloader = DataLoader(train_dataset, batch_size=2, shuffle=True, num_workers=4, collate_fn=collate_fn)
+train_dataloader = DataLoader(train_indices, batch_size=2, shuffle=True, num_workers=0, collate_fn=collate_fn)
 
 # Create a DataLoader for validation with a batch size of 1 and shuffling disabled
-val_dataloader = DataLoader(val_dataset, batch_size=1, shuffle=False, num_workers=4, collate_fn=collate_fn)
+val_dataloader = DataLoader(val_indices, batch_size=1, shuffle=False, num_workers=0, collate_fn=collate_fn)
 
 # Create a DataLoader for testing with a batch size of 1 and shuffling disabled
-test_dataloader = DataLoader(test_dataset, batch_size=1, shuffle=False, num_workers=4, collate_fn=collate_fn)
+test_dataloader = DataLoader(test_indices, batch_size=1, shuffle=False, num_workers=0, collate_fn=collate_fn)
