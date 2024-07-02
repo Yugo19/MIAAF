@@ -26,12 +26,12 @@ def dicom_to_jpeg(input_folder, output_folder):
             image = Image.fromarray(image_data)
 
             # Invert the image
-            #image = ImageOps.invert(image)
+            image = ImageOps.invert(image)
 
             # Resize the image to a consistent size
             max_height = 3048  # Set the maximum height
             max_width = 3048  # Set the maximum width
-            image = image.resize((max_width, max_height), Image.ANTIALIAS)
+            image = image.resize((max_width, max_height), Image.LANCZOS)
 
             # Define the output path
             jpeg_filename = os.path.splitext(filename)[0] + ".jpg"

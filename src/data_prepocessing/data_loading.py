@@ -1,30 +1,11 @@
+"""
 import torch
 from torch.utils.data import DataLoader, Subset
 from utility import MIAAFDataset
 from .transform import get_miaaf_transforms
 
 def collate_fn(batch):
-    imgs, targets = zip(*batch)
-
-    # Filter out None targets
-    imgs = [img for img, tgt in zip(imgs, targets) if tgt is not None]
-    targets = [tgt for tgt in targets if tgt is not None]
-
-    # Resize images to a consistent size
-    max_height = max(img.shape[1] for img in imgs)
-    max_width = max(img.shape[2] for img in imgs)
-
-    imgs_resized = []
-    for img in imgs:
-        # Add an extra dimension to represent the batch size
-        img = img.unsqueeze(0)
-        img_resized = torch.nn.functional.interpolate(img, size=(max_height, max_width), mode='bilinear', align_corners=False)
-        imgs_resized.append(img_resized.squeeze(0))
-
-    # Stack images and targets
-    imgs_stacked = torch.stack(imgs_resized, dim=0)
-    print("Images stacked shape:", imgs_stacked.shape)
-    return imgs_stacked, targets
+    return tuple(zip(*batch))
 
 
 # Set the training data transformations
@@ -54,3 +35,51 @@ val_dataloader = DataLoader(val_indices, batch_size=1, shuffle=False, num_worker
 
 # Create a DataLoader for testing with a batch size of 1 and shuffling disabled
 test_dataloader = DataLoader(test_indices, batch_size=1, shuffle=False, num_workers=0, collate_fn=collate_fn)
+"""
+
+import torch
+from sklearn.model_selection import train_test_split
+from utility import MIAAFDataset
+from .transform import get_transform
+
+# Train dataset. 
+# Set train = True to apply the training image transforms.
+train_ds = MIAAFDataset("dataset", get_transform(train = True))
+# Validation dataset.
+val_ds = MIAAFDataset("dataset", get_transform(train = False))
+# Test dataset.
+test_ds = MIAAFDataset("dataset", get_transform(train = False))
+
+# Randomly shuffle all the data.
+indices = torch.randperm(len(train_ds)).tolist()
+# We split the entire data into 80/20 train-test splits. We further
+# split the train set into 80/20 train-validation splits. 
+# # Train dataset: 64% of the entire data, or 80% of 80%.
+train_ds = torch.utils.data.Subset(train_ds,
+           indices[:int(len(indices) * 0.64)])
+# Validation dataset: 16% of the entire data, or 20% of 80%.
+val_ds = torch.utils.data.Subset(val_ds, 
+         indices[int(len(indices) * 0.64):int(len(indices) * 0.8)])
+# Test dataset: 20% of the entire data.
+test_ds = torch.utils.data.Subset(test_ds, 
+          indices[int(len(indices) * 0.8):])
+
+# Collate image-target pairs into a tuple.
+def collate_fn(batch):
+    return tuple(zip(*batch))
+
+# Create the DataLoaders from the Datasets.
+train_dl = torch.utils.data.DataLoader(train_ds, 
+                                 batch_size = 4, 
+                                 shuffle = True, 
+                        collate_fn = collate_fn)
+
+val_dl = torch.utils.data.DataLoader(val_ds, 
+                             batch_size = 4, 
+                            shuffle = False, 
+                    collate_fn = collate_fn)
+
+test_dl = torch.utils.data.DataLoader(test_ds, 
+                               batch_size = 4, 
+                              shuffle = False, 
+                      collate_fn = collate_fn)

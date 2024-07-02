@@ -39,36 +39,39 @@ class ToTensor(torch.nn.Module):
         return image, target
 
 
-class RandomHorizontalFlip:
+class RandomHorizontalFlip(T.RandomHorizontalFlip):
     """
     Randomly flips an image horizontally.
     Inputs
-        p: float
-            Probability of flipping the image.
+        image: tensor
+        target: dict
+    Returns
+        image: tensor
+        target: dict
     """
-    def __init__(self, p=0.5):
-        self.p = p
-
-    def __call__(self, img, boxes):
+    def forward(self, image, target = None):
         if torch.rand(1) < self.p:
-            img = F.hflip(img)
-            width = img.shape[-1]
-            flipped_boxes = boxes.clone()
-            flipped_boxes[:, [0, 2]] = width - boxes[:, [2, 0]]
-            return img, flipped_boxes
-        return img, boxes
+            image = F.hflip(image)
+            if target is not None:
+                width, _ = F.get_image_size(image)
+                target["boxes"][:, [0, 2]] = width - target["boxes"][:, [2, 0]]
+        return image, target  # return the original image and target if the condition is not met
 
+
+"""
 def apply_transform(img, boxes, transforms):
-    """
+"""
+"""
     Applies transformations to the image and bounding boxes.
-    """
+"""
+"""
     for transform in transforms:
         img, boxes = transform(img, boxes)
     return img, boxes
+"""
 
 
-
-def get_miaaf_transforms(train):
+def get_transform(train):
     """
     Transforms a PIL Image into a torch tensor, and performs
     random horizontal flipping of the image if training a model.
@@ -76,17 +79,15 @@ def get_miaaf_transforms(train):
         train: bool
             Flag indicating whether model training will occur.
     Returns
-        transform: callable
-            Transformation function that takes in an image and target boxes.
+        compose: Compose
+            Composition of image transforms.
     """
     transforms = []
-    
     # ToTensor is applied to all images.
     transforms.append(ToTensor())
-    
     # The following transforms are applied only to the train set.
-    if train:
+    if train == True:
         transforms.append(RandomHorizontalFlip(0.5))
         # Other transforms can be added here later on.    
     
-    return lambda img, boxes: apply_transform(img, boxes, transforms)
+    return Compose(transforms)
