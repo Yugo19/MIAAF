@@ -8,7 +8,7 @@ else:
     device = torch.device("cpu")
 
 model = get_miaaf_model(num_classes = 29, feature_extraction = True)
-model.load_state_dict(torch.load("miaaf4.pth"))
+model.load_state_dict(torch.load("miaaf.pth"))
 model.to(device)  # move the model to the desired device (CPU/GPU)
 
 images, predictions = predict(model, test_dl, device)

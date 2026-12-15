@@ -2,7 +2,8 @@
 import torch
 from tqdm import tqdm
 """
-def evaluate(model, data_loader, device):
+def evaluate(model, data_loader, device, loss):
+    loss = loss
     model.eval()
     predictions = []
     with torch.no_grad():
@@ -23,7 +24,7 @@ def evaluate(model, data_loader, device):
                     prediction = {'image_id': target['image_id'].item(), 'category_id': label.item(), 'bbox': box.tolist(), 'score': score.item()}
                     predictions.append(prediction)
                 print(predictions)
-    return predictions
+    return predictions, loss
 """
 def train(model, train_dataloader, val_dataloader, optimizer, scheduler, device, coco_val, num_epochs=20):
     best_mAP = 0.0
@@ -168,8 +169,8 @@ def train_fasterrcnn(model,
                      scheduler,
                      n_epochs,
                      train_loader,
-                     test_loader=None,
-                     test_d=None,
+                     vald_loader,
+                     test_loader,
                      log=None,
                      keys=None,
                      device="cpu"):
@@ -215,12 +216,12 @@ def train_fasterrcnn(model,
             pos = epoch + (ix + 1) / N
             log.record(pos=pos, trn_loss=loss.item(),
                        end="\r")
-        if test_loader is not None:
-            N = len(test_loader)
-            for ix, batch in enumerate(test_loader):
+        if vald_loader is not None:
+            N = len(vald_loader)
+            for ix, batch in enumerate(vald_loader):
                 loss, losses = validate_batch(batch, model,
                                               optimizer, device)
-                evaluate(model, test_loader, device)
+                #evaluate(model, vald_loader, device)
                 # Record the current validation loss.
                 pos = epoch + (ix + 1) / N
                 log.record(pos=pos, val_loss=loss.item(),
@@ -228,7 +229,7 @@ def train_fasterrcnn(model,
         log.report_avgs(epoch + 1)
         # Update the learning rate at the end of each epoch
         scheduler.step()
-    images, predictions = predict(model, test_d, device)
+    images, predictions = predict(model, test_loader, device)
     
     torch.save(model.state_dict(), "miaaf4.pth")
     return log
